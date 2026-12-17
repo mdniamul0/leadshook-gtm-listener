@@ -1,6 +1,20 @@
-{
-  "event": "leadshook_form_submit",
-  "form_id": "2002",
-  "lead_id": "885300417",
-  "page_path": "/apply"
-}
+[
+  {
+    "event": "loan_amount_submit",
+    "funnel_step": 1,
+    "funnel_step_name": "loan_amount",
+    "page_path": "/apply"
+  },
+  {
+    "event": "email_submit",
+    "funnel_step": 4,
+    "funnel_step_name": "email",
+    "page_path": "/apply"
+  },
+  {
+    "event": "lead_submit",
+    "funnel_step": 5,
+    "funnel_step_name": "lead",
+    "page_path": "/apply"
+  }
+]
