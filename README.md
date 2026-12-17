@@ -1,6 +1,6 @@
 # LeadsHook GTM Event Listener
 
-**Free Google Tag Manager listener for LeadsHook tracking.** It fires one `leadshook_form_submit` event when a visitor submits contact details in an embedded LeadsHook decision tree, so you can track LeadsHook leads in GA4, Google Ads and Meta.
+**Free Google Tag Manager listener for LeadsHook funnel tracking.** It fires a `<node>_submit` event for every step of an embedded LeadsHook decision tree and one `lead_submit` per lead, so you can track the whole LeadsHook funnel in GA4, Google Ads and Meta.
 
 ![LeadsHook GTM Event Listener](docs/banner.png)
 
@@ -10,13 +10,20 @@
 
 ## What it does
 
-An embedded LeadsHook tree runs in an iframe from leadshook.io and posts messages to your page. The `LH_Exit` message carries the lead (`data.eventId` = node ID and lead ID, plus the fields). This listener reads it and pushes:
+An embedded LeadsHook tree runs in an iframe and posts messages to your page. LeadsHook sends `LH_Exit` only after a node passes its own validation, so every `LH_Exit` means that step was submitted. This listener reads it and pushes:
 
 ```js
 {
-  event: 'leadshook_form_submit',
-  form_id: '2002',        // LeadsHook node ID
-  lead_id: '885300417',   // LeadsHook lead ID
+  event: 'loan_amount_submit',     // node title "Loan amount"
+  funnel_step: 1,
+  funnel_step_name: 'loan_amount',
+  page_path: '/apply'
+}
+// ...one per step, then once per lead:
+{
+  event: 'lead_submit',
+  funnel_step: 5,
+  funnel_step_name: 'lead',
   page_path: '/apply'
 }
 ```
@@ -24,19 +31,19 @@ An embedded LeadsHook tree runs in an iframe from leadshook.io and posts message
 Built-in safety:
 
 - Only accepts messages from `https://` leadshook.io (add your custom LeadsHook domain to `ALLOWED_HOSTS`)
-- Answers LeadsHook's resend with the message ID, so each message counts once
-- One event per lead, even when several steps hold contact details
-- Fires on the first step with an email or phone, or on `LEAD_NODE_ID` if you set it
-- Never sends email, phone or answers
+- Answers LeadsHook's 300 ms resend with the message ID, so each message counts once
+- Each step once per lead, one `lead_submit` per LeadsHook lead ID
+- `lead_submit` fires when email and phone are both given, or on the node IDs you put in `LEAD_NODE_IDS`
+- Never sends answers, email or phone
 
 ## Install in 6 steps
 
 1. **GTM → Tags → New → Custom HTML.** Paste [`leadshook-gtm-listener.html`](leadshook-gtm-listener.html).
 2. Trigger: **All Pages**, or only the page where your tree is embedded. Save.
-3. **Triggers → New → Custom Event**, event name `leadshook_form_submit`.
-4. **Variables → New → Data Layer Variable**: `form_id`, `lead_id`.
-5. Fire your **GA4 event** (for example `generate_lead`), **Google Ads conversion** or **Meta Pixel** `Lead` event on that trigger.
-6. **Preview**, finish the tree with test details, check that the event fires once, then **Publish**.
+3. **Triggers → New → Custom Event**, event name `.*_submit$` with **Use regex matching** (funnel steps), and a second one for `lead_submit`.
+4. **Variables → New → Data Layer Variable**: `funnel_step`, `funnel_step_name`.
+5. Fire your **GA4 event** (`{{Event}}` for steps, `generate_lead` for the lead), **Google Ads conversion** or **Meta Pixel** `Lead` on those triggers.
+6. **Preview**, click through the tree with test details, check each step fires once, then **Publish**.
 
 ## Files
 
@@ -44,7 +51,7 @@ Built-in safety:
 |---|---|
 | `leadshook-gtm-listener.html` | Ready to paste into a GTM Custom HTML tag |
 | `leadshook-gtm-listener.js` | Same code without the `<script>` tags |
-| `examples/sample-datalayer-output.json` | What the push looks like |
+| `examples/sample-datalayer-output.json` | What the pushes look like |
 
 ## Videos
 
@@ -53,7 +60,7 @@ Built-in safety:
 
 ## Need more data? Advanced version
 
-The **advanced version** adds the email, phone and name from the tree (plain and SHA-256 hashed), LeadsHook lead ID, node ID and node title, the other answers, UTM values, every ad click ID, first-party cookies (`_ga`, `_fbp`, `_fbc`, `_gcl_au` and more), visitor location and a unique `event_id`. It also passes UTMs and click IDs into the LeadsHook iframe so they save on the lead. Ready for Google Ads Enhanced Conversions, Meta CAPI, TikTok Events API and server-side GTM.
+The **advanced version** is a full funnel data layer, built and tested on a live LeadsHook loan funnel. Every step event carries the answer and the question number, plus `lead_submit` and `funnel_disqualified` (with the answer that disqualified). It adds email, phone and name (plain and SHA-256 hashed), a ready-made Meta Pixel / CAPI object with `event_id`, fbp, fbc and IP, the LeadsHook lead ID as transaction ID, LeadsHook's IP location, first and last touch UTMs, every ad click ID, first-party cookies and a visitor ID. It also passes UTMs and click IDs into the LeadsHook iframe. Ready for Google Ads Enhanced Conversions, Meta CAPI, TikTok Events API and server-side GTM.
 
 It comes with a setup video, a PDF guide and a GTM import file in your client portal. Price on request:
 
@@ -66,8 +73,8 @@ Want another form tracked? Try the free [form tracking listener generator](https
 ## Troubleshooting
 
 - **No event:** the tree is not embedded as an iframe on this page, or it loads from a custom domain that is not in `ALLOWED_HOSTS`.
-- **Fires too early:** set `LEAD_NODE_ID` to the node ID of your last contact step.
-- **See what LeadsHook sends:** `window.addEventListener('message', e => { if (String(e.origin).includes('leadshook')) console.log(e.origin, e.data); });`
+- **No lead_submit:** your tree does not ask for both email and phone. Put the node ID of your last step in `LEAD_NODE_IDS`.
+- **See what LeadsHook sends:** `window.addEventListener('message', e => { if (e.data && String(e.data.event).indexOf('LH_') === 0) console.log(e.origin, e.data); });`
 
 ## About
 
